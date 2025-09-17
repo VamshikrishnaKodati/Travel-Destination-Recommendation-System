@@ -257,11 +257,10 @@ function App() {
               >
                 <option value="">Any Climate</option>
                 <option value="tropical">Tropical</option>
-                <option value="mediterranean">Mediterranean</option>
+                <option value="continental">Continental (Delhi, Agra)</option>
                 <option value="temperate">Temperate</option>
-                <option value="desert">Desert</option>
+                <option value="desert">Desert (Rajasthan, Dubai)</option>
                 <option value="mountain">Mountain</option>
-                <option value="arctic">Arctic</option>
               </select>
             </div>
 
