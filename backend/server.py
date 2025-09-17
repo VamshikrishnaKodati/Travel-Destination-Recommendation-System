@@ -281,7 +281,13 @@ async def startup_event():
     try:
         # Check if destinations already exist
         existing_count = await db.destinations.count_documents({})
-        if existing_count == 0:
+        
+        # If we have less than expected destinations, refresh the data
+        if existing_count < len(SAMPLE_DESTINATIONS):
+            # Clear existing destinations
+            await db.destinations.delete_many({})
+            print(f"Cleared {existing_count} existing destinations")
+            
             # Insert sample destinations
             destinations_with_ids = []
             for dest_data in SAMPLE_DESTINATIONS:
@@ -292,6 +298,8 @@ async def startup_event():
             
             await db.destinations.insert_many(destinations_with_ids)
             print(f"Inserted {len(destinations_with_ids)} sample destinations")
+        else:
+            print(f"Found {existing_count} existing destinations")
         
         # Initialize TF-IDF vectorizer with all destinations
         await initialize_vectorizer()
