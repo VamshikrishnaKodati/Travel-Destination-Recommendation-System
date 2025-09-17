@@ -116,6 +116,97 @@ vectorizer = TfidfVectorizer(max_features=1000, ngram_range=(1, 2))
 
 # Sample travel destinations data
 SAMPLE_DESTINATIONS = [
+    # Indian Destinations (Popular domestic travel)
+    {
+        "name": "Delhi",
+        "country": "India",
+        "description": "India's capital city with rich history, Red Fort, India Gate, Qutub Minar, bustling markets, street food, Mughal architecture, museums, cultural heritage, modern shopping malls, diverse cuisine, historical monuments",
+        "activities": ["historical tours", "museum visits", "street food tours", "shopping", "cultural experiences", "photography", "heritage walks"],
+        "climate": "continental",
+        "budget_range": "low",
+        "best_time_to_visit": "October to March",
+        "image_url": "https://images.unsplash.com/photo-1587474260584-136574528ed5?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        "rating": 4.2
+    },
+    {
+        "name": "Agra",
+        "country": "India", 
+        "description": "Home to the iconic Taj Mahal, one of the Seven Wonders of the World, Agra Fort, Mughal architecture, historical significance, UNESCO World Heritage sites, marble inlay work, romantic destination, cultural tours",
+        "activities": ["historical tours", "photography", "cultural experiences", "architecture viewing", "romantic experiences", "heritage walks", "museum visits"],
+        "climate": "continental",
+        "budget_range": "low",
+        "best_time_to_visit": "October to March",
+        "image_url": "https://images.unsplash.com/photo-1564507592333-c60657eea523?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        "rating": 4.8
+    },
+    {
+        "name": "Mumbai",
+        "country": "India",
+        "description": "Financial capital of India, Bollywood film industry, Gateway of India, Marine Drive, street food paradise, business hub, vibrant nightlife, colonial architecture, bustling markets, cosmopolitan culture",
+        "activities": ["city tours", "food experiences", "nightlife", "shopping", "business activities", "cultural tours", "beach visits"],
+        "climate": "tropical",
+        "budget_range": "medium",
+        "best_time_to_visit": "November to February",
+        "image_url": "https://images.unsplash.com/photo-1566552881560-0be862a7c445?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        "rating": 4.4
+    },
+    {
+        "name": "Jaipur",
+        "country": "India",
+        "description": "Pink City with magnificent palaces, Hawa Mahal, Amber Fort, City Palace, vibrant bazaars, Rajasthani culture, traditional handicrafts, desert experiences, royal heritage, colorful festivals",
+        "activities": ["historical tours", "cultural experiences", "shopping", "photography", "heritage walks", "palace visits", "traditional performances"],
+        "climate": "desert",
+        "budget_range": "low",
+        "best_time_to_visit": "November to February",
+        "image_url": "https://images.unsplash.com/photo-1599661046827-dacde6910ea4?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        "rating": 4.6
+    },
+    {
+        "name": "Kerala",
+        "country": "India",
+        "description": "God's Own Country with backwaters, coconut groves, Ayurvedic treatments, houseboat experiences, spice plantations, hill stations, beaches, traditional dance forms, peaceful atmosphere, nature tourism",
+        "activities": ["houseboat cruises", "spa treatments", "nature tours", "cultural experiences", "beach relaxation", "trekking", "photography"],
+        "climate": "tropical",
+        "budget_range": "medium",
+        "best_time_to_visit": "September to March",
+        "image_url": "https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        "rating": 4.7
+    },
+    {
+        "name": "Goa",
+        "country": "India",
+        "description": "Coastal paradise with beautiful beaches, Portuguese heritage, vibrant nightlife, water sports, beach shacks, flea markets, spice plantations, relaxed atmosphere, party destination, seafood cuisine",
+        "activities": ["beach relaxation", "water sports", "nightlife", "cultural tours", "market shopping", "food experiences", "heritage walks"],
+        "climate": "tropical",
+        "budget_range": "low",
+        "best_time_to_visit": "November to February",
+        "image_url": "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        "rating": 4.3
+    },
+    {
+        "name": "Bangalore",
+        "country": "India",
+        "description": "Silicon Valley of India, tech hub, pleasant weather, pub culture, gardens, modern city, startup ecosystem, cosmopolitan lifestyle, nightlife, shopping malls, business destination",
+        "activities": ["city tours", "nightlife", "shopping", "business activities", "food experiences", "technology tours", "garden visits"],
+        "climate": "temperate",
+        "budget_range": "medium",
+        "best_time_to_visit": "October to February",
+        "image_url": "https://images.unsplash.com/photo-1570168007204-dfb528c6958f?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        "rating": 4.1
+    },
+    {
+        "name": "Udaipur",
+        "country": "India",
+        "description": "City of Lakes with magnificent palaces, Lake Pichola, City Palace, romantic boat rides, luxury heritage hotels, Rajasthani architecture, sunset views, royal experiences, traditional culture",
+        "activities": ["boat tours", "palace visits", "romantic experiences", "photography", "heritage walks", "cultural tours", "luxury experiences"],
+        "climate": "desert",
+        "budget_range": "medium",
+        "best_time_to_visit": "September to March",
+        "image_url": "https://images.unsplash.com/photo-1578662996442-48f60103fc96?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        "rating": 4.8
+    },
+    
+    # International Destinations
     {
         "name": "Bali, Indonesia",
         "country": "Indonesia",
@@ -126,61 +217,6 @@ SAMPLE_DESTINATIONS = [
         "best_time_to_visit": "April to October",
         "image_url": "https://images.unsplash.com/photo-1537953773345-d172ccf13cf1?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
         "rating": 4.7
-    },
-    {
-        "name": "Rome, Italy",
-        "country": "Italy",
-        "description": "Historical city with ancient architecture, Roman Colosseum, Vatican City, Renaissance art, cultural significance, museums, historical sites, Italian cuisine, walking tours, archaeological wonders",
-        "activities": ["historical tours", "museum visits", "walking tours", "food tours", "architecture viewing", "cultural experiences"],
-        "climate": "mediterranean",
-        "budget_range": "high",
-        "best_time_to_visit": "April to June, September to November",
-        "image_url": "https://images.unsplash.com/photo-1552832230-c0197dd311b5?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.8
-    },
-    {
-        "name": "Tokyo, Japan",
-        "country": "Japan",
-        "description": "Modern metropolis with traditional culture, cutting-edge technology, anime culture, sushi restaurants, temples, cherry blossoms, shopping districts, nightlife, bullet trains, robot restaurants",
-        "activities": ["city tours", "temple visits", "shopping", "food experiences", "technology tours", "cultural activities", "nightlife"],
-        "climate": "temperate",
-        "budget_range": "high",
-        "best_time_to_visit": "March to May, September to November",
-        "image_url": "https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.9
-    },
-    {
-        "name": "Santorini, Greece",
-        "country": "Greece",
-        "description": "Romantic island with white-washed buildings, blue domes, stunning sunsets, volcanic beaches, wine tasting, Greek cuisine, peaceful atmosphere, photography spots, luxury resorts",
-        "activities": ["sunset viewing", "wine tasting", "beach relaxation", "photography", "boat tours", "romantic dinners", "spa treatments"],
-        "climate": "mediterranean",
-        "budget_range": "high",
-        "best_time_to_visit": "April to November",
-        "image_url": "https://images.unsplash.com/photo-1570077188670-e3520b69daa2?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.6
-    },
-    {
-        "name": "Machu Picchu, Peru",
-        "country": "Peru",
-        "description": "Ancient Incan citadel with archaeological significance, mountain hiking, Andes mountains, historical mystery, adventure travel, trekking, spiritual journey, UNESCO World Heritage site",
-        "activities": ["hiking", "archaeological tours", "trekking", "photography", "cultural learning", "adventure sports", "spiritual experiences"],
-        "climate": "mountain",
-        "budget_range": "medium",
-        "best_time_to_visit": "May to September",
-        "image_url": "https://images.unsplash.com/photo-1587595431973-160d0d94add1?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.8
-    },
-    {
-        "name": "Maldives",
-        "country": "Maldives",
-        "description": "Luxury tropical paradise with crystal clear waters, overwater bungalows, pristine white sand beaches, coral reefs, diving, snorkeling, honeymoon destination, luxury resorts, peaceful retreat",
-        "activities": ["diving", "snorkeling", "beach relaxation", "water sports", "romantic experiences", "spa treatments", "sunset cruises"],
-        "climate": "tropical",
-        "budget_range": "high",
-        "best_time_to_visit": "November to April",
-        "image_url": "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.9
     },
     {
         "name": "Dubai, UAE",
@@ -194,26 +230,37 @@ SAMPLE_DESTINATIONS = [
         "rating": 4.5
     },
     {
-        "name": "Iceland",
-        "country": "Iceland",
-        "description": "Nordic island with natural wonders, Northern Lights, geysers, hot springs, glaciers, waterfalls, volcanic landscapes, adventure travel, photography, unique wildlife",
-        "activities": ["northern lights viewing", "hot spring bathing", "glacier hiking", "photography", "adventure travel", "wildlife watching", "geothermal experiences"],
-        "climate": "arctic",
+        "name": "Thailand",
+        "country": "Thailand",
+        "description": "Land of smiles with tropical beaches, ancient temples, floating markets, Thai cuisine, elephant sanctuaries, island hopping, massage therapy, vibrant street life, cultural experiences",
+        "activities": ["beach relaxation", "temple visits", "food experiences", "cultural tours", "island hopping", "spa treatments", "adventure sports"],
+        "climate": "tropical",
+        "budget_range": "low",
+        "best_time_to_visit": "November to April",
+        "image_url": "https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        "rating": 4.6
+    },
+    {
+        "name": "Singapore",
+        "country": "Singapore",
+        "description": "Modern city-state with Gardens by the Bay, Marina Bay Sands, diverse cuisine, shopping paradise, clean city, multicultural experiences, theme parks, business hub, efficient transport",
+        "activities": ["city tours", "shopping", "food experiences", "cultural tours", "theme parks", "business activities", "garden visits"],
+        "climate": "tropical",
         "budget_range": "high",
-        "best_time_to_visit": "June to August, September to March for Northern Lights",
-        "image_url": "https://images.unsplash.com/photo-1539066909173-eb7c5b1c3640?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        "best_time_to_visit": "February to April",
+        "image_url": "https://images.unsplash.com/photo-1525625293386-3f8f99389edd?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
         "rating": 4.7
     },
     {
-        "name": "Goa, India",
-        "country": "India",
-        "description": "Coastal state with beautiful beaches, Portuguese heritage, vibrant nightlife, budget-friendly travel, water sports, beach shacks, flea markets, spice plantations, relaxed atmosphere",
-        "activities": ["beach relaxation", "water sports", "nightlife", "cultural tours", "market shopping", "food experiences", "heritage walks"],
+        "name": "Maldives",
+        "country": "Maldives",
+        "description": "Luxury tropical paradise with crystal clear waters, overwater bungalows, pristine white sand beaches, coral reefs, diving, snorkeling, honeymoon destination, luxury resorts, peaceful retreat",
+        "activities": ["diving", "snorkeling", "beach relaxation", "water sports", "romantic experiences", "spa treatments", "sunset cruises"],
         "climate": "tropical",
-        "budget_range": "low",
-        "best_time_to_visit": "November to February",
-        "image_url": "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.3
+        "budget_range": "high",
+        "best_time_to_visit": "November to April",
+        "image_url": "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        "rating": 4.9
     },
     {
         "name": "Nepal Himalayas",
