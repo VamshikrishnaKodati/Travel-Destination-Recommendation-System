@@ -9,10 +9,16 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [allDestinations, setAllDestinations] = useState([]);
   const [popularQueries, setPopularQueries] = useState([]);
+  const [budgetPlanner, setBudgetPlanner] = useState(null);
+  const [showBudgetPlanner, setShowBudgetPlanner] = useState(false);
   const [filters, setFilters] = useState({
     budget: '',
     climate: '',
-    activities: []
+    activities: [],
+    totalBudget: '',
+    durationDays: '',
+    departureCity: '',
+    travelStyle: ''
   });
 
   // Fetch initial data
@@ -51,10 +57,14 @@ function App() {
         budget_filter: filters.budget || null,
         climate_filter: filters.climate || null,
         activity_filter: filters.activities.length > 0 ? filters.activities : null,
-        max_results: 8
+        max_results: 8,
+        total_budget: filters.totalBudget ? parseInt(filters.totalBudget) : null,
+        duration_days: filters.durationDays ? parseInt(filters.durationDays) : null,
+        departure_city: filters.departureCity || null,
+        travel_style: filters.travelStyle || null
       };
 
-      console.log('Sending search request:', searchData);
+      console.log('Sending enhanced search request:', searchData);
 
       const response = await fetch(`${API_BASE_URL}/api/recommendations`, {
         method: 'POST',
@@ -69,7 +79,7 @@ function App() {
       }
 
       const data = await response.json();
-      console.log('Received recommendations:', data);
+      console.log('Received enhanced recommendations:', data);
       
       setRecommendations(data);
       
@@ -82,6 +92,20 @@ function App() {
       setRecommendations([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchBudgetPlanner = async (destinationName) => {
+    try {
+      const days = filters.durationDays || 3;
+      const budget = filters.totalBudget || 15000;
+      
+      const response = await fetch(`${API_BASE_URL}/api/budget-planner/${destinationName}?days=${days}&budget=${budget}`);
+      const data = await response.json();
+      setBudgetPlanner(data);
+      setShowBudgetPlanner(true);
+    } catch (error) {
+      console.error('Error fetching budget planner:', error);
     }
   };
 
@@ -105,16 +129,19 @@ function App() {
     setQuery(popularQuery);
   };
 
-  const DestinationCard = ({ recommendation }) => {
-    const { destination, similarity_score, match_reasons } = recommendation;
+  const EnhancedDestinationCard = ({ recommendation }) => {
+    const { destination, similarity_score, match_reasons, budget_breakdown, ai_insights } = recommendation;
     
     return (
-      <div className="destination-card">
+      <div className="enhanced-destination-card">
         <div className="destination-image">
           <img src={destination.image_url} alt={destination.name} />
           <div className="destination-rating">
             <span className="rating-stars">★</span>
             <span>{destination.rating}</span>
+          </div>
+          <div className="destination-cost">
+            ₹{destination.avg_cost_per_day}/day
           </div>
         </div>
         
@@ -155,6 +182,85 @@ function App() {
               <span className="activity-tag more">+{destination.activities.length - 4} more</span>
             )}
           </div>
+
+          {/* Enhanced Features */}
+          {destination.nearby_attractions && destination.nearby_attractions.length > 0 && (
+            <div className="nearby-attractions">
+              <h5>🎯 Top Attractions:</h5>
+              <div className="attractions-list">
+                {destination.nearby_attractions.slice(0, 3).map((attraction, idx) => (
+                  <span key={idx} className="attraction-tag">{attraction}</span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {destination.local_cuisine && destination.local_cuisine.length > 0 && (
+            <div className="local-cuisine">
+              <h5>🍽️ Must Try:</h5>
+              <div className="cuisine-list">
+                {destination.local_cuisine.slice(0, 3).map((dish, idx) => (
+                  <span key={idx} className="cuisine-tag">{dish}</span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Transport Options */}
+          {destination.transport_options && destination.transport_options.length > 0 && (
+            <div className="transport-options">
+              <h5>🚌 Transport Options:</h5>
+              {destination.transport_options.slice(0, 2).map((transport, idx) => (
+                <div key={idx} className="transport-item">
+                  <span className="transport-mode">{transport.mode} - ₹{transport.price}</span>
+                  <span className="transport-duration">({transport.duration})</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Hotel Options */}
+          {destination.hotel_options && destination.hotel_options.length > 0 && (
+            <div className="hotel-options">
+              <h5>🏨 Stay Options:</h5>
+              {destination.hotel_options.slice(0, 2).map((hotel, idx) => (
+                <div key={idx} className="hotel-item">
+                  <span className="hotel-name">{hotel.name}</span>
+                  <span className="hotel-price">₹{hotel.price_per_night}/night</span>
+                  <span className="hotel-rating">★{hotel.rating}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Budget Breakdown */}
+          {budget_breakdown && (
+            <div className="budget-breakdown">
+              <h5>💰 Budget Breakdown:</h5>
+              <div className="budget-items">
+                <div className="budget-item">
+                  <span>Transport: ₹{budget_breakdown.transport}</span>
+                </div>
+                <div className="budget-item">
+                  <span>Stay: ₹{budget_breakdown.accommodation}</span>
+                </div>
+                <div className="budget-item">
+                  <span>Food: ₹{budget_breakdown.food}</span>
+                </div>
+                <div className="budget-item">
+                  <span>Activities: ₹{budget_breakdown.activities}</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* AI Insights */}
+          {ai_insights && (
+            <div className="ai-insights">
+              <h5>🤖 AI Travel Tips:</h5>
+              <p className="ai-text">{ai_insights}</p>
+            </div>
+          )}
           
           {match_reasons && match_reasons.length > 0 && (
             <div className="match-reasons">
@@ -167,8 +273,68 @@ function App() {
             </div>
           )}
           
-          <div className="similarity-score">
-            <span>Match Score: {Math.round(similarity_score * 100)}%</span>
+          <div className="card-actions">
+            <div className="similarity-score">
+              <span>Match Score: {Math.round(similarity_score * 100)}%</span>
+            </div>
+            <button 
+              className="budget-planner-btn"
+              onClick={() => fetchBudgetPlanner(destination.name)}
+            >
+              📊 Plan Budget
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const BudgetPlannerModal = () => {
+    if (!showBudgetPlanner || !budgetPlanner) return null;
+
+    return (
+      <div className="modal-overlay">
+        <div className="budget-modal">
+          <div className="modal-header">
+            <h3>💰 Budget Planner - {budgetPlanner.destination}</h3>
+            <button onClick={() => setShowBudgetPlanner(false)}>✕</button>
+          </div>
+          <div className="modal-content">
+            <div className="budget-summary">
+              <h4>Trip Summary</h4>
+              <p>Duration: {budgetPlanner.duration_days} days</p>
+              <p>Total Budget: ₹{budgetPlanner.total_budget}</p>
+              <p>Daily Average: ₹{budgetPlanner.breakdown.daily_average}</p>
+            </div>
+            
+            <div className="budget-breakdown-detail">
+              <h4>Cost Breakdown</h4>
+              <div className="breakdown-item">
+                <span>🚌 Transport</span>
+                <span>₹{budgetPlanner.breakdown.transport}</span>
+              </div>
+              <div className="breakdown-item">
+                <span>🏨 Accommodation</span>
+                <span>₹{budgetPlanner.breakdown.accommodation}</span>
+              </div>
+              <div className="breakdown-item">
+                <span>🍽️ Food</span>
+                <span>₹{budgetPlanner.breakdown.food}</span>
+              </div>
+              <div className="breakdown-item">
+                <span>🎯 Activities</span>
+                <span>₹{budgetPlanner.breakdown.activities}</span>
+              </div>
+            </div>
+
+            <div className="cost-saving-tips">
+              <h4>💡 Cost Saving Tips</h4>
+              <ul>
+                {budgetPlanner.cost_saving_tips.map((tip, idx) => (
+                  <li key={idx}>{tip}</li>
+                ))}
+              </ul>
+            </div>
           </div>
         </div>
       </div>
@@ -181,10 +347,10 @@ function App() {
       <div className="hero-section">
         <div className="hero-content">
           <h1 className="hero-title">
-            🌍 Discover Your Perfect Travel Destination
+            🌍 Enhanced Travel Destination Planner
           </h1>
           <p className="hero-subtitle">
-            AI-powered recommendations based on your preferences and dreams
+            AI-powered recommendations with budget planning, transport options & personalized insights
           </p>
           
           {/* Search Section */}
@@ -193,7 +359,7 @@ function App() {
               <input
                 type="text"
                 className="search-input"
-                placeholder="Describe your ideal vacation... (e.g., 'peaceful beach with water sports')"
+                placeholder="Describe your dream vacation... (e.g., 'Delhi historical places under 20000')"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
@@ -228,13 +394,13 @@ function App() {
         </div>
       </div>
 
-      {/* Filters Section */}
+      {/* Enhanced Filters Section */}
       <div className="filters-section">
         <div className="filters-container">
-          <h3>Refine Your Search</h3>
+          <h3>🎯 Personalize Your Trip</h3>
           
           <div className="filters-grid">
-            {/* Budget Filter */}
+            {/* Basic Filters */}
             <div className="filter-group">
               <label>Budget Range:</label>
               <select 
@@ -248,7 +414,6 @@ function App() {
               </select>
             </div>
 
-            {/* Climate Filter */}
             <div className="filter-group">
               <label>Preferred Climate:</label>
               <select 
@@ -261,6 +426,52 @@ function App() {
                 <option value="temperate">Temperate</option>
                 <option value="desert">Desert (Rajasthan, Dubai)</option>
                 <option value="mountain">Mountain</option>
+              </select>
+            </div>
+
+            {/* Enhanced Planning Filters */}
+            <div className="filter-group">
+              <label>Total Budget (₹):</label>
+              <input
+                type="number"
+                placeholder="e.g., 25000"
+                value={filters.totalBudget}
+                onChange={(e) => handleFilterChange('totalBudget', e.target.value)}
+              />
+            </div>
+
+            <div className="filter-group">
+              <label>Trip Duration (days):</label>
+              <input
+                type="number"
+                placeholder="e.g., 3"
+                value={filters.durationDays}
+                onChange={(e) => handleFilterChange('durationDays', e.target.value)}
+              />
+            </div>
+
+            <div className="filter-group">
+              <label>Departure City:</label>
+              <input
+                type="text"
+                placeholder="e.g., Mumbai, Delhi"
+                value={filters.departureCity}
+                onChange={(e) => handleFilterChange('departureCity', e.target.value)}
+              />
+            </div>
+
+            <div className="filter-group">
+              <label>Travel Style:</label>
+              <select 
+                value={filters.travelStyle} 
+                onChange={(e) => handleFilterChange('travelStyle', e.target.value)}
+              >
+                <option value="">Any Style</option>
+                <option value="budget">Budget Backpacker</option>
+                <option value="luxury">Luxury Travel</option>
+                <option value="adventure">Adventure Seeker</option>
+                <option value="cultural">Cultural Explorer</option>
+                <option value="romantic">Romantic Getaway</option>
               </select>
             </div>
 
@@ -289,28 +500,28 @@ function App() {
         <div className="results-section">
           <div className="results-header">
             <h2>🎯 Perfect Matches for You</h2>
-            <p>Found {recommendations.length} destinations that match your preferences</p>
+            <p>Found {recommendations.length} destinations with budget planning & AI insights</p>
           </div>
           
           <div className="destinations-grid">
             {recommendations.map((recommendation, idx) => (
-              <DestinationCard key={idx} recommendation={recommendation} />
+              <EnhancedDestinationCard key={idx} recommendation={recommendation} />
             ))}
           </div>
         </div>
       )}
 
-      {/* All Destinations Section (when no search has been made) */}
+      {/* All Destinations Section */}
       {recommendations.length === 0 && !loading && allDestinations.length > 0 && (
         <div className="all-destinations-section">
           <div className="section-header">
             <h2>🏖️ Explore Popular Destinations</h2>
-            <p>Browse our curated collection of amazing travel destinations</p>
+            <p>Browse our curated collection with enhanced planning features</p>
           </div>
           
           <div className="destinations-grid">
             {allDestinations.slice(0, 6).map((destination, idx) => (
-              <DestinationCard 
+              <EnhancedDestinationCard 
                 key={idx} 
                 recommendation={{
                   destination: destination,
@@ -327,15 +538,18 @@ function App() {
       {loading && (
         <div className="loading-section">
           <div className="loading-spinner"></div>
-          <p>Finding your perfect destinations...</p>
+          <p>Finding your perfect destinations with AI insights...</p>
         </div>
       )}
+
+      {/* Budget Planner Modal */}
+      <BudgetPlannerModal />
 
       {/* Footer */}
       <footer className="app-footer">
         <div className="footer-content">
-          <p>🌟 Travel Destination Recommendation System</p>
-          <p>Powered by AI & Machine Learning • Natural Language Processing</p>
+          <p>🌟 Enhanced Travel Destination Recommendation System</p>
+          <p>Powered by AI • Budget Planning • Transport Options • Hotel Recommendations</p>
         </div>
       </footer>
     </div>

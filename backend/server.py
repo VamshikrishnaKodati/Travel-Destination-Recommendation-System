@@ -16,11 +16,12 @@ from nltk.tokenize import word_tokenize
 from nltk.stem import WordNetLemmatizer
 import re
 from dotenv import load_dotenv
+import asyncio
 
 # Load environment variables
 load_dotenv()
 
-app = FastAPI(title="Travel Destination Recommendation API")
+app = FastAPI(title="Enhanced Travel Destination Recommendation API")
 
 # CORS middleware
 app.add_middleware(
@@ -54,6 +55,30 @@ except LookupError:
     nltk.download('wordnet')
 
 # Pydantic models
+class TransportOption(BaseModel):
+    mode: str  # "flight", "train", "bus"
+    provider: str
+    price: int
+    duration: str
+    booking_url: str
+    departure: str
+    arrival: str
+
+class HotelOption(BaseModel):
+    name: str
+    price_per_night: int
+    rating: float
+    amenities: List[str]
+    booking_url: str
+    image_url: str
+
+class BudgetBreakdown(BaseModel):
+    transport: int
+    accommodation: int
+    food: int
+    activities: int
+    total: int
+
 class Destination(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
@@ -66,24 +91,40 @@ class Destination(BaseModel):
     image_url: str
     rating: float = Field(ge=0, le=5)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    
+    # New enhanced fields
+    avg_cost_per_day: int = 0
+    transport_options: List[TransportOption] = []
+    hotel_options: List[HotelOption] = []
+    nearby_attractions: List[str] = []
+    local_cuisine: List[str] = []
+    weather_info: str = ""
 
-class RecommendationQuery(BaseModel):
+class EnhancedRecommendationQuery(BaseModel):
     query: str
-    budget_filter: Optional[str] = None  # "low", "medium", "high"
+    budget_filter: Optional[str] = None
     climate_filter: Optional[str] = None
     activity_filter: Optional[List[str]] = None
     max_results: int = Field(default=5, ge=1, le=20)
+    
+    # New fields
+    total_budget: Optional[int] = None
+    duration_days: Optional[int] = None
+    departure_city: Optional[str] = None
+    travel_style: Optional[str] = None  # "budget", "luxury", "adventure", "cultural"
 
-class RecommendationResponse(BaseModel):
+class EnhancedRecommendationResponse(BaseModel):
     destination: Destination
     similarity_score: float
     match_reasons: List[str]
+    budget_breakdown: Optional[BudgetBreakdown] = None
+    ai_insights: Optional[str] = None
 
 class QueryHistory(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     user_id: str
     query: str
-    recommendations: List[RecommendationResponse]
+    recommendations: List[EnhancedRecommendationResponse]
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 # NLP preprocessing class
@@ -114,9 +155,9 @@ class TextPreprocessor:
 preprocessor = TextPreprocessor()
 vectorizer = TfidfVectorizer(max_features=1000, ngram_range=(1, 2))
 
-# Sample travel destinations data
-SAMPLE_DESTINATIONS = [
-    # Indian Destinations (Popular domestic travel)
+# Enhanced travel destinations data with transport and hotel options
+ENHANCED_DESTINATIONS = [
+    # Indian Destinations
     {
         "name": "Delhi",
         "country": "India",
@@ -126,7 +167,20 @@ SAMPLE_DESTINATIONS = [
         "budget_range": "low",
         "best_time_to_visit": "October to March",
         "image_url": "https://images.unsplash.com/photo-1587474260584-136574528ed5?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.2
+        "rating": 4.2,
+        "avg_cost_per_day": 2000,
+        "nearby_attractions": ["Red Fort", "India Gate", "Lotus Temple", "Akshardham", "Chandni Chowk"],
+        "local_cuisine": ["Butter Chicken", "Chole Bhature", "Paranthe", "Lassi", "Kebabs"],
+        "weather_info": "Hot summers, pleasant winters, monsoon July-September",
+        "transport_options": [
+            {"mode": "flight", "provider": "IndiGo", "price": 4500, "duration": "2h", "booking_url": "https://www.goindigo.in", "departure": "Mumbai", "arrival": "Delhi"},
+            {"mode": "train", "provider": "Indian Railways", "price": 1200, "duration": "16h", "booking_url": "https://www.irctc.co.in", "departure": "Mumbai", "arrival": "Delhi"},
+            {"mode": "bus", "provider": "RedBus", "price": 800, "duration": "20h", "booking_url": "https://www.redbus.in", "departure": "Mumbai", "arrival": "Delhi"}
+        ],
+        "hotel_options": [
+            {"name": "Hotel Delhi Heights", "price_per_night": 2500, "rating": 4.2, "amenities": ["WiFi", "AC", "Restaurant"], "booking_url": "https://www.makemytrip.com", "image_url": "https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80"},
+            {"name": "Budget Inn Delhi", "price_per_night": 1200, "rating": 3.8, "amenities": ["WiFi", "AC"], "booking_url": "https://www.oyo.com", "image_url": "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80"}
+        ]
     },
     {
         "name": "Agra",
@@ -137,7 +191,20 @@ SAMPLE_DESTINATIONS = [
         "budget_range": "low",
         "best_time_to_visit": "October to March",
         "image_url": "https://images.unsplash.com/photo-1564507592333-c60657eea523?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.8
+        "rating": 4.8,
+        "avg_cost_per_day": 1800,
+        "nearby_attractions": ["Taj Mahal", "Agra Fort", "Itimad-ud-Daulah", "Mehtab Bagh", "Fatehpur Sikri"],
+        "local_cuisine": ["Petha", "Mughlai Cuisine", "Bedai", "Jalebi", "Dalmoth"],
+        "weather_info": "Hot summers, cool winters, avoid monsoon for sightseeing",
+        "transport_options": [
+            {"mode": "train", "provider": "Indian Railways", "price": 500, "duration": "3h", "booking_url": "https://www.irctc.co.in", "departure": "Delhi", "arrival": "Agra"},
+            {"mode": "bus", "provider": "UPSRTC", "price": 300, "duration": "4h", "booking_url": "https://www.redbus.in", "departure": "Delhi", "arrival": "Agra"},
+            {"mode": "car", "provider": "Self Drive", "price": 1200, "duration": "3h", "booking_url": "https://www.zoomcar.com", "departure": "Delhi", "arrival": "Agra"}
+        ],
+        "hotel_options": [
+            {"name": "Taj View Hotel", "price_per_night": 3500, "rating": 4.5, "amenities": ["Taj View", "Restaurant", "Pool"], "booking_url": "https://www.makemytrip.com", "image_url": "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80"},
+            {"name": "Agra Heritage", "price_per_night": 1800, "rating": 4.0, "amenities": ["WiFi", "AC", "Restaurant"], "booking_url": "https://www.booking.com", "image_url": "https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80"}
+        ]
     },
     {
         "name": "Mumbai",
@@ -148,29 +215,20 @@ SAMPLE_DESTINATIONS = [
         "budget_range": "medium",
         "best_time_to_visit": "November to February",
         "image_url": "https://images.unsplash.com/photo-1566552881560-0be862a7c445?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.4
-    },
-    {
-        "name": "Jaipur",
-        "country": "India",
-        "description": "Pink City with magnificent palaces, Hawa Mahal, Amber Fort, City Palace, vibrant bazaars, Rajasthani culture, traditional handicrafts, desert experiences, royal heritage, colorful festivals",
-        "activities": ["historical tours", "cultural experiences", "shopping", "photography", "heritage walks", "palace visits", "traditional performances"],
-        "climate": "desert",
-        "budget_range": "low",
-        "best_time_to_visit": "November to February",
-        "image_url": "https://images.unsplash.com/photo-1599661046827-dacde6910ea4?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.6
-    },
-    {
-        "name": "Kerala",
-        "country": "India",
-        "description": "God's Own Country with backwaters, coconut groves, Ayurvedic treatments, houseboat experiences, spice plantations, hill stations, beaches, traditional dance forms, peaceful atmosphere, nature tourism",
-        "activities": ["houseboat cruises", "spa treatments", "nature tours", "cultural experiences", "beach relaxation", "trekking", "photography"],
-        "climate": "tropical",
-        "budget_range": "medium",
-        "best_time_to_visit": "September to March",
-        "image_url": "https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.7
+        "rating": 4.4,
+        "avg_cost_per_day": 3000,
+        "nearby_attractions": ["Gateway of India", "Marine Drive", "Elephanta Caves", "Juhu Beach", "Film City"],
+        "local_cuisine": ["Vada Pav", "Pav Bhaji", "Bhel Puri", "Misal Pav", "Solkadhi"],
+        "weather_info": "Humid tropical climate, monsoon June-September",
+        "transport_options": [
+            {"mode": "flight", "provider": "Air India", "price": 3500, "duration": "1.5h", "booking_url": "https://www.airindia.in", "departure": "Delhi", "arrival": "Mumbai"},
+            {"mode": "train", "provider": "Indian Railways", "price": 1500, "duration": "16h", "booking_url": "https://www.irctc.co.in", "departure": "Delhi", "arrival": "Mumbai"},
+            {"mode": "bus", "provider": "RedBus", "price": 1200, "duration": "18h", "booking_url": "https://www.redbus.in", "departure": "Delhi", "arrival": "Mumbai"}
+        ],
+        "hotel_options": [
+            {"name": "Marine Plaza Mumbai", "price_per_night": 4500, "rating": 4.3, "amenities": ["Sea View", "Pool", "Gym"], "booking_url": "https://www.makemytrip.com", "image_url": "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80"},
+            {"name": "Budget Stay Mumbai", "price_per_night": 2000, "rating": 3.9, "amenities": ["WiFi", "AC"], "booking_url": "https://www.oyo.com", "image_url": "https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80"}
+        ]
     },
     {
         "name": "Goa",
@@ -181,43 +239,46 @@ SAMPLE_DESTINATIONS = [
         "budget_range": "low",
         "best_time_to_visit": "November to February",
         "image_url": "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.3
+        "rating": 4.3,
+        "avg_cost_per_day": 2500,
+        "nearby_attractions": ["Baga Beach", "Calangute Beach", "Old Goa Churches", "Dudhsagar Falls", "Anjuna Flea Market"],
+        "local_cuisine": ["Fish Curry Rice", "Bebinca", "Feni", "Prawn Balchao", "Pork Vindaloo"],
+        "weather_info": "Tropical climate, avoid monsoon for beach activities",
+        "transport_options": [
+            {"mode": "flight", "provider": "SpiceJet", "price": 4000, "duration": "2h", "booking_url": "https://www.spicejet.com", "departure": "Mumbai", "arrival": "Goa"},
+            {"mode": "train", "provider": "Konkan Railway", "price": 1000, "duration": "12h", "booking_url": "https://www.irctc.co.in", "departure": "Mumbai", "arrival": "Goa"},
+            {"mode": "bus", "provider": "Kadamba Transport", "price": 800, "duration": "14h", "booking_url": "https://www.redbus.in", "departure": "Mumbai", "arrival": "Goa"}
+        ],
+        "hotel_options": [
+            {"name": "Beach Resort Goa", "price_per_night": 3000, "rating": 4.4, "amenities": ["Beach Access", "Pool", "Restaurant"], "booking_url": "https://www.makemytrip.com", "image_url": "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80"},
+            {"name": "Backpacker Hostel", "price_per_night": 800, "rating": 4.0, "amenities": ["WiFi", "Common Kitchen"], "booking_url": "https://www.hostelworld.com", "image_url": "https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80"}
+        ]
     },
     {
-        "name": "Bangalore",
+        "name": "Kerala",
         "country": "India",
-        "description": "Silicon Valley of India, tech hub, pleasant weather, pub culture, gardens, modern city, startup ecosystem, cosmopolitan lifestyle, nightlife, shopping malls, business destination",
-        "activities": ["city tours", "nightlife", "shopping", "business activities", "food experiences", "technology tours", "garden visits"],
-        "climate": "temperate",
-        "budget_range": "medium",
-        "best_time_to_visit": "October to February",
-        "image_url": "https://images.unsplash.com/photo-1570168007204-dfb528c6958f?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.1
-    },
-    {
-        "name": "Udaipur",
-        "country": "India",
-        "description": "City of Lakes with magnificent palaces, Lake Pichola, City Palace, romantic boat rides, luxury heritage hotels, Rajasthani architecture, sunset views, royal experiences, traditional culture",
-        "activities": ["boat tours", "palace visits", "romantic experiences", "photography", "heritage walks", "cultural tours", "luxury experiences"],
-        "climate": "desert",
-        "budget_range": "medium",
-        "best_time_to_visit": "September to March",
-        "image_url": "https://images.unsplash.com/photo-1578662996442-48f60103fc96?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.8
-    },
-    
-    # International Destinations
-    {
-        "name": "Bali, Indonesia",
-        "country": "Indonesia",
-        "description": "Tropical paradise with beautiful beaches, ancient temples, lush rice terraces, vibrant culture, spiritual retreats, water sports, surfing, snorkeling, traditional balinese cuisine, art galleries, volcano hiking",
-        "activities": ["surfing", "temple visits", "yoga", "snorkeling", "hiking", "cultural tours", "spa treatments"],
+        "description": "God's Own Country with backwaters, coconut groves, Ayurvedic treatments, houseboat experiences, spice plantations, hill stations, beaches, traditional dance forms, peaceful atmosphere, nature tourism",
+        "activities": ["houseboat cruises", "spa treatments", "nature tours", "cultural experiences", "beach relaxation", "trekking", "photography"],
         "climate": "tropical",
         "budget_range": "medium",
-        "best_time_to_visit": "April to October",
-        "image_url": "https://images.unsplash.com/photo-1537953773345-d172ccf13cf1?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.7
+        "best_time_to_visit": "September to March",
+        "image_url": "https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        "rating": 4.7,
+        "avg_cost_per_day": 3500,
+        "nearby_attractions": ["Alleppey Backwaters", "Munnar Hills", "Kochi Fort", "Thekkady Wildlife", "Kovalam Beach"],
+        "local_cuisine": ["Kerala Sadya", "Fish Moilee", "Appam", "Puttu", "Coconut Water"],
+        "weather_info": "Tropical climate, monsoon June-September ideal for lush greenery",
+        "transport_options": [
+            {"mode": "flight", "provider": "IndiGo", "price": 5000, "duration": "2.5h", "booking_url": "https://www.goindigo.in", "departure": "Mumbai", "arrival": "Kochi"},
+            {"mode": "train", "provider": "Indian Railways", "price": 1800, "duration": "24h", "booking_url": "https://www.irctc.co.in", "departure": "Mumbai", "arrival": "Kochi"},
+            {"mode": "bus", "provider": "KSRTC", "price": 1500, "duration": "20h", "booking_url": "https://www.redbus.in", "departure": "Mumbai", "arrival": "Kochi"}
+        ],
+        "hotel_options": [
+            {"name": "Backwater Resort", "price_per_night": 5000, "rating": 4.6, "amenities": ["Lake View", "Ayurveda Spa", "Restaurant"], "booking_url": "https://www.makemytrip.com", "image_url": "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80"},
+            {"name": "Heritage Homestay", "price_per_night": 2500, "rating": 4.3, "amenities": ["Traditional Food", "Garden", "Cultural Shows"], "booking_url": "https://www.airbnb.com", "image_url": "https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80"}
+        ]
     },
+    # International Destinations
     {
         "name": "Dubai, UAE",
         "country": "UAE",
@@ -227,7 +288,19 @@ SAMPLE_DESTINATIONS = [
         "budget_range": "high",
         "best_time_to_visit": "November to March",
         "image_url": "https://images.unsplash.com/photo-1512453979798-5ea266f8880c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.5
+        "rating": 4.5,
+        "avg_cost_per_day": 8000,
+        "nearby_attractions": ["Burj Khalifa", "Dubai Mall", "Palm Jumeirah", "Dubai Fountain", "Gold Souk"],
+        "local_cuisine": ["Shawarma", "Hummus", "Mansaf", "Kunafa", "Arabic Coffee"],
+        "weather_info": "Hot desert climate, pleasant winters",
+        "transport_options": [
+            {"mode": "flight", "provider": "Emirates", "price": 25000, "duration": "3h", "booking_url": "https://www.emirates.com", "departure": "Mumbai", "arrival": "Dubai"},
+            {"mode": "flight", "provider": "Air India Express", "price": 18000, "duration": "3.5h", "booking_url": "https://www.airindiaexpress.in", "departure": "Mumbai", "arrival": "Dubai"}
+        ],
+        "hotel_options": [
+            {"name": "Luxury Dubai Resort", "price_per_night": 15000, "rating": 4.8, "amenities": ["Pool", "Spa", "Multiple Restaurants"], "booking_url": "https://www.booking.com", "image_url": "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80"},
+            {"name": "Budget Hotel Dubai", "price_per_night": 6000, "rating": 4.0, "amenities": ["WiFi", "AC", "Metro Access"], "booking_url": "https://www.agoda.com", "image_url": "https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80"}
+        ]
     },
     {
         "name": "Thailand",
@@ -238,66 +311,62 @@ SAMPLE_DESTINATIONS = [
         "budget_range": "low",
         "best_time_to_visit": "November to April",
         "image_url": "https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.6
-    },
-    {
-        "name": "Singapore",
-        "country": "Singapore",
-        "description": "Modern city-state with Gardens by the Bay, Marina Bay Sands, diverse cuisine, shopping paradise, clean city, multicultural experiences, theme parks, business hub, efficient transport",
-        "activities": ["city tours", "shopping", "food experiences", "cultural tours", "theme parks", "business activities", "garden visits"],
-        "climate": "tropical",
-        "budget_range": "high",
-        "best_time_to_visit": "February to April",
-        "image_url": "https://images.unsplash.com/photo-1525625293386-3f8f99389edd?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.7
-    },
-    {
-        "name": "Maldives",
-        "country": "Maldives",
-        "description": "Luxury tropical paradise with crystal clear waters, overwater bungalows, pristine white sand beaches, coral reefs, diving, snorkeling, honeymoon destination, luxury resorts, peaceful retreat",
-        "activities": ["diving", "snorkeling", "beach relaxation", "water sports", "romantic experiences", "spa treatments", "sunset cruises"],
-        "climate": "tropical",
-        "budget_range": "high",
-        "best_time_to_visit": "November to April",
-        "image_url": "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.9
-    },
-    {
-        "name": "Nepal Himalayas",
-        "country": "Nepal",
-        "description": "Mountain adventure with world's highest peaks, trekking, mountaineering, Buddhist monasteries, spiritual journey, adventure sports, breathtaking views, cultural immersion",
-        "activities": ["trekking", "mountaineering", "monastery visits", "adventure sports", "photography", "spiritual experiences", "cultural learning"],
-        "climate": "mountain",
-        "budget_range": "low",
-        "best_time_to_visit": "March to May, September to November",
-        "image_url": "https://images.unsplash.com/photo-1544735716-392fe2489ffa?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
-        "rating": 4.6
+        "rating": 4.6,
+        "avg_cost_per_day": 2000,
+        "nearby_attractions": ["Grand Palace Bangkok", "Phi Phi Islands", "Chatuchak Market", "Ayutthaya", "Floating Markets"],
+        "local_cuisine": ["Pad Thai", "Tom Yum", "Green Curry", "Mango Sticky Rice", "Som Tam"],
+        "weather_info": "Tropical climate, avoid monsoon season for outdoor activities",
+        "transport_options": [
+            {"mode": "flight", "provider": "Thai Airways", "price": 20000, "duration": "4h", "booking_url": "https://www.thaiairways.com", "departure": "Delhi", "arrival": "Bangkok"},
+            {"mode": "flight", "provider": "IndiGo", "price": 15000, "duration": "4.5h", "booking_url": "https://www.goindigo.in", "departure": "Delhi", "arrival": "Bangkok"}
+        ],
+        "hotel_options": [
+            {"name": "Bangkok Riverside", "price_per_night": 3000, "rating": 4.4, "amenities": ["River View", "Pool", "Thai Spa"], "booking_url": "https://www.agoda.com", "image_url": "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80"},
+            {"name": "Backpacker Inn", "price_per_night": 800, "rating": 4.1, "amenities": ["WiFi", "Common Area", "Tours"], "booking_url": "https://www.hostelworld.com", "image_url": "https://images.unsplash.com/photo-1566073771259-6a8506099945?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80"}
+        ]
     }
 ]
 
+# AI Chat Integration
+try:
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+    AI_ENABLED = True
+    print("✅ AI integration loaded successfully")
+except ImportError:
+    AI_ENABLED = False
+    print("❌ AI integration not available")
+
 @app.on_event("startup")
 async def startup_event():
-    """Initialize database with sample data"""
+    """Initialize database with enhanced sample data"""
     try:
+        # Install emergentintegrations if not available
+        if not AI_ENABLED:
+            import subprocess
+            subprocess.run([
+                "pip", "install", "emergentintegrations", 
+                "--extra-index-url", "https://d33sy5i8bnduwe.cloudfront.net/simple/"
+            ])
+        
         # Check if destinations already exist
         existing_count = await db.destinations.count_documents({})
         
         # If we have less than expected destinations, refresh the data
-        if existing_count < len(SAMPLE_DESTINATIONS):
+        if existing_count < len(ENHANCED_DESTINATIONS):
             # Clear existing destinations
             await db.destinations.delete_many({})
             print(f"Cleared {existing_count} existing destinations")
             
-            # Insert sample destinations
+            # Insert enhanced destinations
             destinations_with_ids = []
-            for dest_data in SAMPLE_DESTINATIONS:
+            for dest_data in ENHANCED_DESTINATIONS:
                 dest_dict = dest_data.copy()
                 dest_dict['id'] = str(uuid.uuid4())
                 dest_dict['created_at'] = datetime.now(timezone.utc)
                 destinations_with_ids.append(dest_dict)
             
             await db.destinations.insert_many(destinations_with_ids)
-            print(f"Inserted {len(destinations_with_ids)} sample destinations")
+            print(f"Inserted {len(destinations_with_ids)} enhanced destinations")
         else:
             print(f"Found {existing_count} existing destinations")
         
@@ -315,8 +384,13 @@ async def initialize_vectorizer():
     # Create corpus for TF-IDF
     destinations_corpus = []
     for dest in destinations:
-        # Combine all relevant text fields
+        # Combine all relevant text fields including new fields
         text_content = f"{dest['description']} {' '.join(dest['activities'])} {dest['climate']} {dest['country']}"
+        if 'nearby_attractions' in dest:
+            text_content += f" {' '.join(dest.get('nearby_attractions', []))}"
+        if 'local_cuisine' in dest:
+            text_content += f" {' '.join(dest.get('local_cuisine', []))}"
+        
         processed_text = preprocessor.preprocess_text(text_content)
         destinations_corpus.append(processed_text)
     
@@ -325,10 +399,10 @@ async def initialize_vectorizer():
     
     print(f"Initialized vectorizer with {len(destinations_corpus)} destinations")
 
-class RecommendationEngine:
+class EnhancedRecommendationEngine:
     @staticmethod
-    async def get_recommendations(query: RecommendationQuery) -> List[RecommendationResponse]:
-        """Get travel recommendations based on user query"""
+    async def get_enhanced_recommendations(query: EnhancedRecommendationQuery) -> List[EnhancedRecommendationResponse]:
+        """Get enhanced travel recommendations with AI insights and budget planning"""
         try:
             # Get all destinations from database
             destinations = await db.destinations.find().to_list(length=None)
@@ -340,7 +414,7 @@ class RecommendationEngine:
             processed_query = preprocessor.preprocess_text(query.query)
             
             # Apply filters first
-            filtered_destinations = RecommendationEngine._apply_filters(
+            filtered_destinations = EnhancedRecommendationEngine._apply_filters(
                 destinations, query.budget_filter, query.climate_filter, query.activity_filter
             )
             
@@ -348,16 +422,28 @@ class RecommendationEngine:
                 return []
             
             # Calculate similarities
-            recommendations = RecommendationEngine._calculate_similarities(
+            recommendations = EnhancedRecommendationEngine._calculate_similarities(
                 processed_query, filtered_destinations
             )
+            
+            # Add budget breakdown and AI insights
+            for rec in recommendations:
+                rec.budget_breakdown = EnhancedRecommendationEngine._calculate_budget_breakdown(
+                    rec.destination, query.total_budget, query.duration_days
+                )
+                
+                # Get AI insights if available
+                if AI_ENABLED:
+                    rec.ai_insights = await EnhancedRecommendationEngine._get_ai_insights(
+                        query.query, rec.destination, query.travel_style
+                    )
             
             # Sort by similarity score and return top results
             recommendations.sort(key=lambda x: x.similarity_score, reverse=True)
             return recommendations[:query.max_results]
             
         except Exception as e:
-            print(f"Error in get_recommendations: {e}")
+            print(f"Error in get_enhanced_recommendations: {e}")
             return []
     
     @staticmethod
@@ -379,7 +465,7 @@ class RecommendationEngine:
         return filtered
     
     @staticmethod
-    def _calculate_similarities(query: str, destinations: List[Dict]) -> List[RecommendationResponse]:
+    def _calculate_similarities(query: str, destinations: List[Dict]) -> List[EnhancedRecommendationResponse]:
         """Calculate similarity scores using TF-IDF and cosine similarity"""
         recommendations = []
         
@@ -388,6 +474,11 @@ class RecommendationEngine:
             dest_texts = []
             for dest in destinations:
                 text_content = f"{dest['description']} {' '.join(dest['activities'])} {dest['climate']} {dest['country']}"
+                if 'nearby_attractions' in dest:
+                    text_content += f" {' '.join(dest.get('nearby_attractions', []))}"
+                if 'local_cuisine' in dest:
+                    text_content += f" {' '.join(dest.get('local_cuisine', []))}"
+                
                 processed_text = preprocessor.preprocess_text(text_content)
                 dest_texts.append(processed_text)
             
@@ -408,12 +499,12 @@ class RecommendationEngine:
                 similarity_score = float(similarities[i])
                 
                 # Generate match reasons based on keyword overlap
-                match_reasons = RecommendationEngine._generate_match_reasons(query, dest)
+                match_reasons = EnhancedRecommendationEngine._generate_match_reasons(query, dest)
                 
                 # Create destination object
                 destination = Destination(**dest)
                 
-                recommendations.append(RecommendationResponse(
+                recommendations.append(EnhancedRecommendationResponse(
                     destination=destination,
                     similarity_score=similarity_score,
                     match_reasons=match_reasons
@@ -453,23 +544,86 @@ class RecommendationEngine:
             reasons.append("General compatibility with your preferences")
         
         return reasons[:3]  # Limit to 3 reasons
+    
+    @staticmethod
+    def _calculate_budget_breakdown(destination: Destination, total_budget: Optional[int], duration_days: Optional[int]) -> Optional[BudgetBreakdown]:
+        """Calculate budget breakdown for the destination"""
+        if not total_budget or not duration_days:
+            return None
+        
+        try:
+            # Base daily cost from destination
+            daily_cost = destination.avg_cost_per_day
+            
+            # Calculate breakdown percentages
+            transport_cost = min(total_budget * 0.3, 10000)  # 30% or max 10k
+            accommodation_cost = daily_cost * duration_days * 0.4  # 40% of daily cost
+            food_cost = daily_cost * duration_days * 0.3  # 30% of daily cost
+            activities_cost = total_budget - transport_cost - accommodation_cost - food_cost
+            
+            # Ensure positive values
+            activities_cost = max(activities_cost, total_budget * 0.2)
+            
+            return BudgetBreakdown(
+                transport=int(transport_cost),
+                accommodation=int(accommodation_cost),
+                food=int(food_cost),
+                activities=int(activities_cost),
+                total=total_budget
+            )
+        except Exception as e:
+            print(f"Error calculating budget breakdown: {e}")
+            return None
+    
+    @staticmethod
+    async def _get_ai_insights(query: str, destination: Destination, travel_style: Optional[str]) -> Optional[str]:
+        """Get AI-powered insights about the destination"""
+        if not AI_ENABLED:
+            return None
+        
+        try:
+            # Initialize AI chat
+            chat = LlmChat(
+                api_key=os.environ.get('EMERGENT_LLM_KEY', 'sk-emergent-0AdEd34E0B0Ae0e946'),
+                session_id=f"travel-{destination.id}",
+                system_message="You are a knowledgeable travel advisor. Provide concise, helpful insights about destinations based on user queries."
+            ).with_model("openai", "gpt-4o-mini")
+            
+            # Create prompt for AI insights
+            prompt = f"""
+            User Query: "{query}"
+            Destination: {destination.name}, {destination.country}
+            Travel Style: {travel_style or 'general'}
+            
+            Provide 2-3 personalized travel insights for this destination based on the user's query. 
+            Focus on practical tips, hidden gems, or unique experiences. Keep it under 150 words.
+            """
+            
+            user_message = UserMessage(text=prompt)
+            response = await chat.send_message(user_message)
+            
+            return response.strip() if response else None
+            
+        except Exception as e:
+            print(f"Error getting AI insights: {e}")
+            return None
 
 # API Routes
 @app.get("/api/destinations", response_model=List[Destination])
 async def get_all_destinations():
-    """Get all available destinations"""
+    """Get all available destinations with enhanced information"""
     destinations = await db.destinations.find().to_list(length=None)
     return [Destination(**dest) for dest in destinations]
 
-@app.post("/api/recommendations", response_model=List[RecommendationResponse])
-async def get_recommendations(query: RecommendationQuery):
-    """Get travel recommendations based on user query"""
+@app.post("/api/recommendations", response_model=List[EnhancedRecommendationResponse])
+async def get_enhanced_recommendations(query: EnhancedRecommendationQuery):
+    """Get enhanced travel recommendations with AI insights and budget planning"""
     try:
-        recommendations = await RecommendationEngine.get_recommendations(query)
+        recommendations = await EnhancedRecommendationEngine.get_enhanced_recommendations(query)
         
-        # Save query to history (optional - for analytics)
+        # Save query to history
         query_history = QueryHistory(
-            user_id="anonymous",  # You can implement user authentication later
+            user_id="anonymous",
             query=query.query,
             recommendations=recommendations
         )
@@ -480,6 +634,13 @@ async def get_recommendations(query: RecommendationQuery):
     
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error getting recommendations: {str(e)}")
+
+# Legacy endpoint for compatibility
+@app.post("/api/recommendations-legacy")
+async def get_recommendations_legacy(query: dict):
+    """Legacy endpoint for backward compatibility"""
+    enhanced_query = EnhancedRecommendationQuery(**query)
+    return await get_enhanced_recommendations(enhanced_query)
 
 @app.get("/api/destinations/{destination_id}", response_model=Destination)
 async def get_destination_details(destination_id: str):
@@ -495,22 +656,63 @@ async def get_destination_details(destination_id: str):
 async def get_popular_queries():
     """Get popular search queries for suggestions"""
     popular_queries = [
-        "peaceful beach vacation with water sports",
-        "historical places with cultural significance",
-        "budget-friendly mountain adventure",
-        "romantic honeymoon destination",
-        "modern city with great food",
-        "tropical paradise for relaxation",
-        "winter destination with snow activities",
-        "spiritual journey and meditation retreats"
+        "Delhi historical places and monuments",
+        "Agra Taj Mahal romantic trip",
+        "Goa beach vacation under 15000",
+        "Kerala backwaters and Ayurveda",
+        "Mumbai business trip with nightlife",
+        "Dubai luxury shopping and desert safari",
+        "Thailand budget backpacking adventure",
+        "Romantic honeymoon destination with luxury resorts"
     ]
     
     return {"popular_queries": popular_queries}
 
+@app.get("/api/budget-planner/{destination_name}")
+async def get_budget_planner(destination_name: str, days: int = 3, budget: int = 15000):
+    """Get detailed budget breakdown for a destination"""
+    destination = await db.destinations.find_one({"name": {"$regex": destination_name, "$options": "i"}})
+    
+    if not destination:
+        raise HTTPException(status_code=404, detail="Destination not found")
+    
+    # Calculate detailed budget breakdown
+    transport_cost = min(budget * 0.35, 15000)
+    accommodation_cost = destination.get('avg_cost_per_day', 2000) * 0.4 * days
+    food_cost = destination.get('avg_cost_per_day', 2000) * 0.3 * days
+    activities_cost = budget - transport_cost - accommodation_cost - food_cost
+    
+    return {
+        "destination": destination['name'],
+        "duration_days": days,
+        "total_budget": budget,
+        "breakdown": {
+            "transport": int(transport_cost),
+            "accommodation": int(accommodation_cost),
+            "food": int(food_cost),
+            "activities": int(max(activities_cost, budget * 0.2)),
+            "daily_average": int(budget / days)
+        },
+        "transport_options": destination.get('transport_options', []),
+        "hotel_options": destination.get('hotel_options', []),
+        "cost_saving_tips": [
+            "Book flights 2-3 months in advance for better deals",
+            "Consider staying in budget hotels or hostels",
+            "Try local street food and restaurants",
+            "Use public transport when possible",
+            "Look for group discounts on activities"
+        ]
+    }
+
 @app.get("/api/health")
 async def health_check():
     """Health check endpoint"""
-    return {"status": "healthy", "service": "Travel Recommendation API"}
+    return {
+        "status": "healthy", 
+        "service": "Enhanced Travel Recommendation API",
+        "ai_enabled": AI_ENABLED,
+        "features": ["Budget Planning", "Transport Options", "Hotel Recommendations", "AI Insights"]
+    }
 
 if __name__ == "__main__":
     import uvicorn
