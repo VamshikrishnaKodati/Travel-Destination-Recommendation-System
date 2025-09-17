@@ -268,7 +268,7 @@ function App() {
             <div className="filter-group activities-filter">
               <label>Preferred Activities:</label>
               <div className="activity-checkboxes">
-                {['beach relaxation', 'hiking', 'cultural tours', 'food experiences', 'water sports', 'nightlife', 'adventure sports', 'photography'].map((activity) => (
+                {['historical tours', 'cultural tours', 'food experiences', 'beach relaxation', 'shopping', 'photography', 'heritage walks', 'nightlife', 'water sports', 'palace visits', 'spa treatments', 'adventure sports'].map((activity) => (
                   <label key={activity} className="checkbox-label">
                     <input
                       type="checkbox"
