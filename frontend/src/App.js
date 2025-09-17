@@ -47,12 +47,14 @@ function App() {
     setLoading(true);
     try {
       const searchData = {
-        query: query,
+        query: query.trim(),
         budget_filter: filters.budget || null,
         climate_filter: filters.climate || null,
         activity_filter: filters.activities.length > 0 ? filters.activities : null,
-        max_results: 6
+        max_results: 8
       };
+
+      console.log('Sending search request:', searchData);
 
       const response = await fetch(`${API_BASE_URL}/api/recommendations`, {
         method: 'POST',
@@ -62,11 +64,22 @@ function App() {
         body: JSON.stringify(searchData)
       });
 
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
       const data = await response.json();
+      console.log('Received recommendations:', data);
+      
       setRecommendations(data);
+      
+      if (data.length === 0) {
+        alert('No destinations found matching your criteria. Try a different search or adjust filters.');
+      }
     } catch (error) {
       console.error('Error getting recommendations:', error);
-      alert('Error getting recommendations. Please try again.');
+      alert(`Error getting recommendations: ${error.message}. Please try again.`);
+      setRecommendations([]);
     } finally {
       setLoading(false);
     }
